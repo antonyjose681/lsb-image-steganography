@@ -6,19 +6,34 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
+  unix:
+    name: ${{ matrix.os }} (${{ matrix.cc }})
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        cc: [ gcc, clang ]
+        include:
+          - os: ubuntu-latest
+            cc: gcc
+          - os: ubuntu-latest
+            cc: clang
+          - os: macos-latest
+            cc: clang
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install compiler
-        if: matrix.cc == 'clang'
+      - name: Install clang (Ubuntu)
+        if: matrix.os == 'ubuntu-latest' && matrix.cc == 'clang'
         run: sudo apt-get update && sudo apt-get install -y clang
 
       - name: Build application
@@ -32,3 +47,33 @@ jobs:
 
       - name: Run end-to-end sample demo
         run: make CC=${{ matrix.cc }} demo
+
+  windows:
+    name: windows-latest (MinGW64 gcc)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            make
+            diffutils
+
+      - name: Build application
+        run: make all
+
+      - name: Run unit and CLI integration tests
+        run: make test
+
+      - name: Run end-to-end sample demo
+        run: make demo

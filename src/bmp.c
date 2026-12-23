@@ -175,7 +175,13 @@ uint64_t bmp_max_payload_bytes(const BmpInfo *info, size_t passcode_len, size_t 
         return 0ULL;
     }
 
-    return total_storable - overhead;
+    uint64_t max_payload = total_storable - overhead;
+    if (max_payload > (uint64_t)UINT32_MAX)
+    {
+        max_payload = (uint64_t)UINT32_MAX;
+    }
+
+    return max_payload;
 }
 
 Status bmp_copy_header(FILE *fptr_src, FILE *fptr_dest, uint32_t pixel_offset)
@@ -244,6 +250,12 @@ Status bmp_print_info(const char *bmp_path)
     {
         fprintf(stderr, "ERROR: File '%s' must have a .bmp extension\n",
                 bmp_path != NULL ? bmp_path : "(null)");
+        return e_failure;
+    }
+
+    if (is_directory_path(bmp_path))
+    {
+        fprintf(stderr, "ERROR: '%s' is a directory, not a BMP file\n", bmp_path);
         return e_failure;
     }
 

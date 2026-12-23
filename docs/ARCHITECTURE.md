@@ -11,7 +11,7 @@ The codebase is organized into cleanly separated ISO C11 modules with no global 
 | BMP Subsystem | `include/bmp.h`, `src/bmp.c` | Endian-safe BMP header parser/validator, 4-byte scanline stride calculation, capacity computation, chunked header/tail copying, `-i` inspection |
 | Encoder | `include/encode.h`, `src/encode.c` | Encode CLI validation, exact capacity checking, streaming chunked LSB embedding, automatic cleanup on failure |
 | Decoder | `include/decode.h`, `src/decode.c` | Decode CLI validation, passcode/magic verification, bounds-checked extension & size parsing, streaming payload extraction |
-| CLI Entrypoint | `src/main.c` | Command dispatch (`-e`, `-d`, `-i`, `-h`) and usage output |
+| CLI Entrypoint | `src/main.c` | Command dispatch (`-e`, `-d`, `-i`, `-v`, `-h`) and usage output |
 
 ---
 
@@ -95,5 +95,5 @@ flowchart TD
 1. **Endian-Safe Header Parsing**: Reads BMP headers into raw `uint8_t[54]` buffers and unpacks little-endian fields explicitly without unaligned casts or compiler-specific struct packing.
 2. **Strict BMP Validation**: Rejects non-`BM` files, compressed (`BI_RLE*`) images, palette-indexed (`<= 8` bpp) images, invalid dimensions, and truncated pixel arrays.
 3. **Constant $O(1)$ Memory Footprint**: Zero VLAs (`-Wvla`); all encoding, decoding, and pixel copying stream through fixed stack buffers (`512`–`4096` bytes), avoiding stack overflow on large payloads or untrusted header offsets.
-4. **Defensive Decoding**: Validates `extn_size <= MAX_FILE_SUFFIX`, rejects unsafe path characters (`/` `\` `..` control bytes) in decoded extensions, and validates `secret_file_size` fits inside the remaining BMP carrier bytes *before* creating the output file.
-5. **Leak-Free Cleanup**: Centralized `encode_info_close()` / `decode_info_close()` routines ensure every `FILE *` is closed on both success and failure paths, and partially written output files are automatically removed if an error occurs mid-stream.
+4. **Defensive Decoding**: Validates `extn_size <= MAX_FILE_SUFFIX`, rejects unsafe path characters (`/` `\` `..`, trailing dots, control bytes) in decoded extensions, rejects directory/invalid output targets, and validates `secret_file_size` fits inside the remaining BMP carrier bytes *before* creating the output file.
+5. **In-Place Data-Loss Protection & Verified Cleanup**: Rejects same-file/aliased/symlink overwrite targets (`is_same_file_path`) and directory inputs before opening outputs, flushes and checks output streams (`fflush` / `ferror`) before reporting success, closes all `FILE *` handles centrally via `encode_info_close()` / `decode_info_close()`, and removes partially written output files if any error occurs mid-stream.

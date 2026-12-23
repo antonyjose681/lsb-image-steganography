@@ -7,17 +7,19 @@
 #include <stdlib.h>
 
 #include "bmp.h"
+#include "common.h"
 #include "decode.h"
 #include "encode.h"
 #include "types.h"
 
 static void print_usage(const char *prog)
 {
-    printf("LSB Image Steganography (24/32-bit Uncompressed BMP)\n\n");
+    printf("LSB Image Steganography v%s (24/32-bit Uncompressed BMP)\n\n", LSB_STEG_VERSION);
     printf("Usage:\n");
     printf("  Encode : %s -e <cover.bmp> <secret_file> [stego.bmp] [-p <passcode>]\n", prog);
     printf("  Decode : %s -d <stego.bmp> [output_file] [-p <passcode>]\n", prog);
     printf("  Inspect: %s -i <image.bmp>\n", prog);
+    printf("  Version: %s -v | --version\n", prog);
     printf("  Help   : %s -h | --help\n\n", prog);
     printf("Examples:\n");
     printf("  %s -e sample_data/beautiful.bmp sample_data/secret.txt stego.bmp\n", prog);
@@ -76,6 +78,10 @@ int main(int argc, char *argv[])
 
         case e_help:
             print_usage(prog);
+            return EXIT_SUCCESS;
+
+        case e_version:
+            printf("lsb_steg %s\n", LSB_STEG_VERSION);
             return EXIT_SUCCESS;
 
         case e_unsupported:

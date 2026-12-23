@@ -15,10 +15,12 @@ trap cleanup EXIT
 
 echo "=== Running CLI Integration Tests against $BIN ==="
 
-# 1. Help flag
+# 1. Help and version flags
 "$BIN" -h >/dev/null
 "$BIN" --help >/dev/null
-echo "[CLI] help flag ... PASS"
+"$BIN" -v | grep -q "lsb_steg"
+"$BIN" --version | grep -q "lsb_steg"
+echo "[CLI] help and version flags ... PASS"
 
 # 2. Inspect BMP info
 INFO_OUT="$("$BIN" -i "$COVER")"
@@ -55,15 +57,15 @@ test -f "$TMPDIR/my_stem.txt"
 cmp "$SECRET" "$TMPDIR/my_stem.txt"
 echo "[CLI] auto-append decoded extension to stem ... PASS"
 
-# 7. Binary payload round-trip (4096 random bytes)
-dd if=/dev/urandom of="$TMPDIR/payload.bin" bs=1024 count=4 status=none
-"$BIN" -e "$COVER" "$TMPDIR/payload.bin" "$TMPDIR/stego_bin.bmp" -p "binKey" >/dev/null
-"$BIN" -d "$TMPDIR/stego_bin.bmp" "$TMPDIR/out_bin" -p "binKey" >/dev/null
+# 7. Binary payload round-trip (4096 random bytes) & passcode-before-output order
+dd if=/dev/urandom of="$TMPDIR/payload.bin" bs=1024 count=4 2>/dev/null
+"$BIN" -e "$COVER" "$TMPDIR/payload.bin" -p "binKey" "$TMPDIR/stego_bin.bmp" >/dev/null
+"$BIN" -d "$TMPDIR/stego_bin.bmp" -p "binKey" "$TMPDIR/out_bin" >/dev/null
 test -f "$TMPDIR/out_bin.bin"
 cmp "$TMPDIR/payload.bin" "$TMPDIR/out_bin.bin"
-echo "[CLI] binary payload round-trip ... PASS"
+echo "[CLI] binary payload round-trip (reordered flags) ... PASS"
 
-# 8. Negative tests (must return non-zero exit code)
+# 8. Negative & safety tests (must return non-zero exit code and preserve inputs)
 if "$BIN" -d "$TMPDIR/stego_p.bmp" "$TMPDIR/fail.txt" -p "wrongPass" >/dev/null 2>&1; then
     echo "FAIL: wrong passcode should have failed" >&2
     exit 1
@@ -84,6 +86,20 @@ if "$BIN" -e "$COVER" "$SECRET" "$COVER" >/dev/null 2>&1; then
     echo "FAIL: identical cover and output path should have failed" >&2
     exit 1
 fi
-echo "[CLI] negative/error handling tests ... PASS"
+cp "$TMPDIR/stego.bmp" "$TMPDIR/stego_guard.bmp"
+if "$BIN" -d "$TMPDIR/stego.bmp" "$TMPDIR/./stego.bmp" >/dev/null 2>&1; then
+    echo "FAIL: aliased stego and output path should have failed" >&2
+    exit 1
+fi
+cmp "$TMPDIR/stego.bmp" "$TMPDIR/stego_guard.bmp"
+if "$BIN" -d "$TMPDIR/stego.bmp" "$TMPDIR/" >/dev/null 2>&1; then
+    echo "FAIL: directory output path should have failed" >&2
+    exit 1
+fi
+if "$BIN" -e "$COVER" "$TMPDIR" "$TMPDIR/dir_secret.bmp" >/dev/null 2>&1; then
+    echo "FAIL: directory secret path should have failed" >&2
+    exit 1
+fi
+echo "[CLI] negative/error handling and safety tests ... PASS"
 
 echo "=== All CLI integration tests PASSED ==="

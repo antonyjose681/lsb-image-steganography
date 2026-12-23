@@ -31,6 +31,10 @@ OperationType check_operation_type(int argc, char *argv[])
     {
         return e_help;
     }
+    if (strcmp(argv[1], "-v") == 0 || strcmp(argv[1], "--version") == 0)
+    {
+        return e_version;
+    }
 
     return e_unsupported;
 }
@@ -151,11 +155,18 @@ Status read_and_validate_encode_args(int argc, char *argv[], EncodeInfo *encInfo
         }
     }
 
-    if (encInfo->stego_image_fname != NULL &&
-        strcmp(encInfo->src_image_fname, encInfo->stego_image_fname) == 0)
+    if (encInfo->stego_image_fname != NULL)
     {
-        fprintf(stderr, "ERROR: Source and destination BMP paths must be different\n");
-        return e_failure;
+        if (is_same_file_path(encInfo->src_image_fname, encInfo->stego_image_fname))
+        {
+            fprintf(stderr, "ERROR: Source and destination BMP paths must be different\n");
+            return e_failure;
+        }
+        if (is_same_file_path(encInfo->secret_fname, encInfo->stego_image_fname))
+        {
+            fprintf(stderr, "ERROR: Secret file and destination BMP paths must be different\n");
+            return e_failure;
+        }
     }
 
     return e_success;
@@ -316,6 +327,17 @@ Status do_encoding(EncodeInfo *encInfo)
 
     printf("INFO: Opening input files\n");
 
+    if (is_directory_path(encInfo->src_image_fname))
+    {
+        fprintf(stderr, "ERROR: Cover image path '%s' is a directory\n", encInfo->src_image_fname);
+        goto cleanup;
+    }
+    if (is_directory_path(encInfo->secret_fname))
+    {
+        fprintf(stderr, "ERROR: Secret path '%s' is a directory\n", encInfo->secret_fname);
+        goto cleanup;
+    }
+
     encInfo->fptr_src_image = fopen(encInfo->src_image_fname, "rb");
     if (encInfo->fptr_src_image == NULL)
     {
@@ -382,15 +404,28 @@ Status do_encoding(EncodeInfo *encInfo)
     if (encInfo->stego_image_fname == NULL)
     {
         encInfo->stego_image_fname = DEFAULT_STEGO_FILENAME;
-        if (strcmp(encInfo->src_image_fname, encInfo->stego_image_fname) == 0)
-        {
-            fprintf(stderr,
-                    "ERROR: Default output '%s' matches cover image; specify a different output file\n",
-                    encInfo->stego_image_fname);
-            goto cleanup;
-        }
         printf("INFO: Output file not mentioned. Creating %s as default\n",
                encInfo->stego_image_fname);
+    }
+
+    if (is_same_file_path(encInfo->src_image_fname, encInfo->stego_image_fname))
+    {
+        fprintf(stderr,
+                "ERROR: Output '%s' refers to the same file as cover image; specify a different output path\n",
+                encInfo->stego_image_fname);
+        goto cleanup;
+    }
+    if (is_same_file_path(encInfo->secret_fname, encInfo->stego_image_fname))
+    {
+        fprintf(stderr,
+                "ERROR: Output '%s' refers to the same file as secret file; specify a different output path\n",
+                encInfo->stego_image_fname);
+        goto cleanup;
+    }
+    if (is_directory_path(encInfo->stego_image_fname))
+    {
+        fprintf(stderr, "ERROR: Output path '%s' is a directory\n", encInfo->stego_image_fname);
+        goto cleanup;
     }
 
     encInfo->fptr_stego_image = fopen(encInfo->stego_image_fname, "wb");
@@ -473,6 +508,13 @@ Status do_encoding(EncodeInfo *encInfo)
         goto cleanup;
     }
     printf("INFO: Done\n");
+
+    if (fflush(encInfo->fptr_stego_image) != 0 || ferror(encInfo->fptr_stego_image))
+    {
+        fprintf(stderr, "ERROR: Failed to flush stego image '%s' to disk\n",
+                encInfo->stego_image_fname);
+        goto cleanup;
+    }
 
     result = e_success;
 

@@ -24,6 +24,7 @@ typedef enum
     e_decode,      /**< Extract a hidden file from a stego BMP image (-d) */
     e_info,        /**< Inspect BMP metadata and embedding capacity (-i / --info) */
     e_help,        /**< Display CLI usage information (-h / --help) */
+    e_version,     /**< Display program version (-v / --version) */
     e_unsupported  /**< Unknown or invalid CLI option */
 } OperationType;
 

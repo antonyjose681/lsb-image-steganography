@@ -13,6 +13,9 @@
 
 #include "types.h"
 
+/* Application version */
+#define LSB_STEG_VERSION       "1.0.0"
+
 /* Magic delimiter marking the end of the optional passcode / signature block */
 #define MAGIC_DELIMITER        '*'
 #define MAGIC_STRING           "*"
@@ -53,6 +56,22 @@ void encode_uint32_to_lsb(uint32_t value, uint8_t image_buf[SIZE_FIELD_BITS]);
  * @brief Extract a 32-bit unsigned integer (MSB-first) from 32 carrier bytes.
  */
 uint32_t decode_lsb_to_uint32(const uint8_t image_buf[SIZE_FIELD_BITS]);
+
+/**
+ * @brief Return a pointer to the filename component after the last '/' or '\\'.
+ */
+const char *path_basename(const char *path);
+
+/**
+ * @brief Check whether two paths refer to the same file (via lexical normalization
+ *        and, on POSIX systems, device/inode identity when both paths exist).
+ */
+bool is_same_file_path(const char *path_a, const char *path_b);
+
+/**
+ * @brief Check whether a path refers to an existing directory (or ends with a separator).
+ */
+bool is_directory_path(const char *path);
 
 /**
  * @brief Check if a file path ends with a .bmp extension (case-insensitive).

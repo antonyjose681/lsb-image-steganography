@@ -5,6 +5,7 @@
 
 #include "decode.h"
 
+#include <limits.h>
 #include <string.h>
 
 void decode_info_init(DecodeInfo *decInfo)
@@ -258,36 +259,24 @@ static Status resolve_output_filename(DecodeInfo *decInfo)
     }
     else
     {
-        char existing_ext[MAX_FILE_SUFFIX + 1];
-        bool has_ext = false;
+        if (is_directory_path(decInfo->requested_output_fname))
+        {
+            fprintf(stderr, "ERROR: Output path '%s' is a directory; specify a filename\n",
+                    decInfo->requested_output_fname);
+            return e_failure;
+        }
+
+        const char *base = path_basename(decInfo->requested_output_fname);
+        if (base[0] == '\0' || strcmp(base, ".") == 0 || strcmp(base, "..") == 0)
+        {
+            fprintf(stderr, "ERROR: Output path '%s' must specify a valid filename\n",
+                    decInfo->requested_output_fname);
+            return e_failure;
+        }
 
         /* Check whether the requested path already specifies a file extension */
-        if (extract_file_extension(decInfo->requested_output_fname,
-                                   existing_ext, sizeof(existing_ext)) == e_success &&
-            existing_ext[0] != '\0')
-        {
-            has_ext = true;
-        }
-        else
-        {
-            /* Also check if a longer extension exists after the last separator */
-            const char *slash = strrchr(decInfo->requested_output_fname, '/');
-            const char *bslash = strrchr(decInfo->requested_output_fname, '\\');
-            const char *base = decInfo->requested_output_fname;
-            if (slash != NULL && slash + 1 > base)
-            {
-                base = slash + 1;
-            }
-            if (bslash != NULL && bslash + 1 > base)
-            {
-                base = bslash + 1;
-            }
-            const char *dot = strrchr(base, '.');
-            if (dot != NULL && dot != base && dot[1] != '\0')
-            {
-                has_ext = true;
-            }
-        }
+        const char *dot = strrchr(base, '.');
+        bool has_ext = (dot != NULL && dot != base);
 
         int written = 0;
         if (has_ext || decInfo->extn_output_file[0] == '\0')
@@ -315,7 +304,7 @@ static Status resolve_output_filename(DecodeInfo *decInfo)
         printf("INFO: Output file resolved to %s\n", decInfo->resolved_output_fname);
     }
 
-    if (strcmp(decInfo->resolved_output_fname, decInfo->stego_image_fname) == 0)
+    if (is_same_file_path(decInfo->resolved_output_fname, decInfo->stego_image_fname))
     {
         fprintf(stderr, "ERROR: Output file cannot overwrite the input stego BMP image\n");
         return e_failure;
@@ -365,6 +354,13 @@ Status do_decoding(DecodeInfo *decInfo)
     printf("INFO: Opening required files\n");
 
     /* Step 1: Open stego BMP image */
+    if (is_directory_path(decInfo->stego_image_fname))
+    {
+        fprintf(stderr, "ERROR: Stego image path '%s' is a directory\n",
+                decInfo->stego_image_fname);
+        goto cleanup;
+    }
+
     decInfo->fptr_stego_image = fopen(decInfo->stego_image_fname, "rb");
     if (decInfo->fptr_stego_image == NULL)
     {
@@ -379,6 +375,14 @@ Status do_decoding(DecodeInfo *decInfo)
     {
         goto cleanup;
     }
+
+#if LONG_MAX < UINT32_MAX
+    if (decInfo->bmp_info.pixel_offset > (uint32_t)LONG_MAX)
+    {
+        fprintf(stderr, "ERROR: BMP pixel data offset exceeds platform fseek limit\n");
+        goto cleanup;
+    }
+#endif
 
     if (fseek(decInfo->fptr_stego_image, (long)decInfo->bmp_info.pixel_offset, SEEK_SET) != 0)
     {
@@ -450,6 +454,13 @@ Status do_decoding(DecodeInfo *decInfo)
         goto cleanup;
     }
     printf("INFO: Done\n");
+
+    if (fflush(decInfo->fptr_output_file) != 0 || ferror(decInfo->fptr_output_file))
+    {
+        fprintf(stderr, "ERROR: Failed to flush decoded output '%s' to disk\n",
+                decInfo->resolved_output_fname);
+        goto cleanup;
+    }
 
     result = e_success;
 

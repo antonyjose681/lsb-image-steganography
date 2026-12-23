@@ -1,5 +1,6 @@
 # LSB Image Steganography (ISO C11)
 
+[![CI](https://github.com/antonyjose681/lsb-image-steganography/actions/workflows/ci.yml/badge.svg)](https://github.com/antonyjose681/lsb-image-steganography/actions/workflows/ci.yml)
 [![C11](https://img.shields.io/badge/standard-ISO%20C11-blue.svg)](https://en.cppreference.com/w/c/11)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -14,8 +15,8 @@ A modular, strict ISO C11 command-line tool for hiding arbitrary text or binary 
 - **Optional Passcode Protection (`-p`)**: Embeds a user-defined passcode signature terminated by a magic delimiter (`*`) and rejects unauthorized or mismatched decode attempts.
 - **BMP Inspection Mode (`-i`)**: Parses BMP headers and reports image dimensions, scanline orientation, color depth, pixel byte count, and exact maximum secret payload capacity.
 - **Streaming $O(1)$ Memory Engine**: Processes large payloads and cover images in fixed-size chunks with zero VLAs (`-Wvla`) and zero dynamic memory leaks.
-- **Defensive Validation**: Validates BMP signatures, compression (`BI_RGB`), color depth (`24`/`32`-bit), scanline padding, exact capacity limits, decoded extension path safety, and payload bounds before writing output files.
-- **Automated Quality Gates**: Strict `-std=c11 -Wall -Wextra -Werror -pedantic -Wshadow -Wvla` build, C unit tests, end-to-end Bash CLI tests, AddressSanitizer + UndefinedBehaviorSanitizer checks, and GitHub Actions CI (`gcc` + `clang`).
+- **Defensive Validation**: Validates BMP signatures, compression (`BI_RGB`), color depth (`24`/`32`-bit), scanline padding, exact capacity limits, same-file/symlink overwrite protection, directory path rejection, decoded extension path safety, output flush checks, and payload bounds before writing output files.
+- **Automated Quality Gates**: Strict `-std=c11 -Wall -Wextra -Werror -pedantic -Wshadow -Wvla` build, C unit tests, end-to-end Bash CLI tests, AddressSanitizer + UndefinedBehaviorSanitizer checks, and cross-platform GitHub Actions CI (Linux `gcc`/`clang`, macOS `clang`, Windows MinGW64 `gcc`).
 
 ---
 
@@ -24,14 +25,20 @@ A modular, strict ISO C11 command-line tool for hiding arbitrary text or binary 
 ```text
 .
 ├── .editorconfig
+├── .gitattributes
 ├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.md
+│   │   └── feature_request.md
+│   ├── PULL_REQUEST_TEMPLATE.md
 │   └── workflows/
-│       └── ci.yml           # GitHub Actions CI (gcc & clang, unit + CLI + ASan/UBSan)
+│       └── ci.yml           # Cross-platform CI (Linux, macOS, Windows + ASan/UBSan)
 ├── .gitignore
 ├── CONTRIBUTING.md
 ├── LICENSE
 ├── Makefile
 ├── README.md
+├── SECURITY.md
 ├── docs/
 │   └── ARCHITECTURE.md      # Protocol specification, capacity math & Mermaid flowcharts
 ├── include/
@@ -60,14 +67,17 @@ A modular, strict ISO C11 command-line tool for hiding arbitrary text or binary 
 
 ### Prerequisites
 
-- GCC or Clang with ISO C11 support
+- GCC or Clang with ISO C11 support (on Windows, use WSL or MSYS2 MinGW64)
 - GNU `make`
 - `bash` and `cmp` (for CLI integration tests and demo)
 
 ### Build & Run Demo
 
 ```bash
-# Build release binary (build/lsb_steg)
+# List all available Make targets
+make help
+
+# Build release binary (build/lsb_steg or build/lsb_steg.exe on Windows)
 make all
 
 # Run end-to-end demo (inspect -> encode -> decode -> byte-for-byte verify)
@@ -96,6 +106,7 @@ Usage:
   Encode : ./build/lsb_steg -e <cover.bmp> <secret_file> [stego.bmp] [-p <passcode>]
   Decode : ./build/lsb_steg -d <stego.bmp> [output_file] [-p <passcode>]
   Inspect: ./build/lsb_steg -i <image.bmp>
+  Version: ./build/lsb_steg -v | --version
   Help   : ./build/lsb_steg -h | --help
 ```
 
@@ -147,6 +158,12 @@ Each byte of embedded metadata and payload occupies the LSB of 8 consecutive pix
 ```
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for exact capacity equations, scanline padding rules, and pipeline flowcharts.
+
+---
+
+## Security Note
+
+LSB steganography conceals the presence of a payload inside pixel LSBs, and the optional `-p <passcode>` option provides a signature check to reject casual or mismatched decode attempts. **It is not cryptographic encryption.** If you need strong confidentiality against steganalysis or inspection, encrypt your file first (for example with `age`, `gpg`, or `openssl`) and embed the encrypted archive. See [SECURITY.md](SECURITY.md) for details.
 
 ---
 

@@ -24,3 +24,6 @@ decoded.*
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Local reference documents (do not commit third-party specs)
+lsb-steganography.pdf
