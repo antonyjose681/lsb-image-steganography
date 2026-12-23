@@ -1,0 +1,34 @@
+name: C Build & Test CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [ gcc, clang ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install compiler
+        if: matrix.cc == 'clang'
+        run: sudo apt-get update && sudo apt-get install -y clang
+
+      - name: Build application
+        run: make CC=${{ matrix.cc }} all
+
+      - name: Run unit and CLI integration tests
+        run: make CC=${{ matrix.cc }} test
+
+      - name: Run AddressSanitizer and UndefinedBehaviorSanitizer checks
+        run: make CC=${{ matrix.cc }} sanitize
+
+      - name: Run end-to-end sample demo
+        run: make CC=${{ matrix.cc }} demo

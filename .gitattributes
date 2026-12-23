@@ -1,0 +1,5 @@
+# Enforce LF line endings across platforms
+* text=auto eol=lf
+
+# Explicit binary assets
+*.bmp binary
